@@ -133,3 +133,31 @@ table.lessons td:first-child { white-space: nowrap; }
 .panel.dialog .check input { width: auto; flex: none; margin: 0; accent-color: var(--lapis); }
 .panel.dialog .actions { display: flex; gap: 16px; align-items: center; }
 .store { border: 1px solid var(--line); border-radius: 8px; padding: 4px 12px; margin: 8px 0 16px; }
+
+/* lesson builder */
+.spacer { flex: 1; }
+.panel .head .spacer { flex: 1; }
+.section { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 10px; }
+.tag { font: 600 11px var(--sans); text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin-bottom: 4px; }
+.section-ed { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 12px 0; background: var(--bg); }
+.section-bar { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; }
+button.small.bad { color: var(--bad); border-color: var(--bad); }
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; }
+.table-ed { border-top: 1px dashed var(--line); padding-top: 10px; margin-top: 10px; }
+table.rows-ed td { padding: 3px 4px; }
+table.rows-ed input { padding: 5px 8px; }
+.verify { margin: 6px 0; }
+.verify .warn { color: var(--flag); }
+.changes { display: grid; gap: 10px; margin: 8px 0; }
+.change { border-left: 3px solid var(--accent); padding-left: 10px; }
+.change .before { background: var(--bad-bg); border-radius: 8px; padding: 4px 10px; }
+.change .after { background: var(--good-bg); border-radius: 8px; padding: 4px 10px; }
+del { color: var(--bad); }
+ins { color: var(--good); text-decoration: none; font-weight: 500; }
+.history details summary { cursor: pointer; }
+.badge.live { color: var(--good); background: var(--good-bg); border-color: transparent; }
+.badge.pending { color: var(--flag); background: var(--flag-bg); border-color: transparent; }
+.badge.removed { color: var(--bad); background: var(--bad-bg); border-color: transparent; }
+tr.removed td { opacity: .6; }
+.status-line { margin: 0 0 8px; }
+.roles { padding-left: 18px; margin: 4px 0 12px; }

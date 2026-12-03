@@ -3,6 +3,7 @@
 //! Saṅgīti with the scholar's id; the database applies it and keeps the history.
 
 mod api;
+mod builder;
 mod text;
 
 use api::{enc, Config, Db, Session};
@@ -101,6 +102,12 @@ struct Lesson {
     #[serde(default)]
     intro: Value,
     intro_status: String,
+    #[serde(default)]
+    removed: bool,
+    #[serde(default)]
+    edited_by: Option<String>,
+    #[serde(default)]
+    edited_at: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq)]
@@ -179,19 +186,19 @@ impl Route {
     }
 }
 
-fn db() -> Db {
+pub fn db() -> Db {
     Db { cfg: api::config() }
 }
 
 /// Everything the pages share: who is signed in, and colleagues' names for attribution.
 #[derive(Clone, Copy)]
-struct Ctx {
+pub struct Ctx {
     me: RwSignal<Me>,
     names: RwSignal<HashMap<String, String>>,
 }
 
 impl Ctx {
-    fn name(&self, id: &Option<String>) -> String {
+    pub fn name(&self, id: &Option<String>) -> String {
         match id {
             Some(id) => self.names.with(|n| n.get(id).cloned()).unwrap_or_else(|| "a former scholar".into()),
             None => "the ingestion engine".into(),
@@ -273,6 +280,13 @@ fn App() -> impl IntoView {
                 Me::SignedOut => view! { <SignIn cfg=cfg.clone() error=sign_in_error /> }.into_any(),
                 Me::Failed(e) => view! { <p class="error">{e}</p> }.into_any(),
                 Me::Unregistered(s) => view! { <Register session=s on_done=Callback::new(move |_| load_me()) /> }.into_any(),
+                Me::Ready(_, s) if s.role == "blocked" => view! {
+                    <section class="panel">
+                        <h1>"Account blocked"</h1>
+                        <p>"An admin has blocked this account, so it can't make changes. You can still browse the courses. If you think this is a mistake, contact the project."</p>
+                    </section>
+                    <Pages route ctx />
+                }.into_any(),
                 Me::Ready(_, s) if s.role == "pending" => view! {
                     <section class="panel">
                         <h1>"Waiting for approval"</h1>
@@ -472,7 +486,7 @@ fn Course(id: String, ctx: Ctx) -> impl IntoView {
             spawn_local(async move {
                 let r = async {
                     let c = db().get::<Vec<Curriculum>>(&format!("curricula?id=eq.{}&select=*", enc(&id))).await?.into_iter().next().ok_or("No such course")?;
-                    let l = db().get::<Vec<Lesson>>(&format!("lessons?curriculum_id=eq.{}&select=curriculum_id,number,topic,kind,sort,intro_status&order=sort,number", enc(&id))).await?;
+                    let l = db().get::<Vec<Lesson>>(&format!("lessons?curriculum_id=eq.{}&select=curriculum_id,number,topic,kind,sort,intro_status,removed,edited_by,edited_at&order=sort,number", enc(&id))).await?;
                     let n = db().get::<Vec<Count>>(&format!("item_counts?curriculum_id=eq.{}", enc(&id))).await?;
                     Ok::<_, String>((c, l, n))
                 }
@@ -482,7 +496,9 @@ fn Course(id: String, ctx: Ctx) -> impl IntoView {
         }
     };
     reload();
+    let reload = StoredValue::new(reload);
     let edits = move || ctx.me.with(|m| m.edits());
+    let builds = move || ctx.me.with(|m| m.reviews());
     let note = RwSignal::new(None::<String>);
     view! {
         <p><a href="#/">"‹ Courses"</a></p>
@@ -500,6 +516,17 @@ fn Course(id: String, ctx: Ctx) -> impl IntoView {
                         note.set(Some(match r { Ok(1) => "Status saved.".into(), Ok(_) => "Not allowed.".into(), Err(e) => e }));
                     });
                 };
+                // Learners see lessons by their place on the path, so label them that way.
+                let (mut g, mut sc) = (0, 0);
+                let labels: Vec<String> = lessons.iter().map(|l| {
+                    if l.removed { "–".to_string() }
+                    else if l.kind == "script" { sc += 1; format!("Script {sc}") }
+                    // Reading lessons hold a phase-two unit's passage exercises (number 1000 + unit).
+                    else if l.kind == "reading" { format!("Unit {}", l.number - 1000) }
+                    else { g += 1; format!("Lesson {g}") }
+                }).collect();
+                let all = StoredValue::new(lessons.clone());
+                let on_change = Callback::new(move |_| reload.with_value(|f| f()));
                 view! {
                     <h1>{c.title.clone()}</h1>
                     <p class="muted">{c.credit.clone()}</p>
@@ -521,15 +548,15 @@ fn Course(id: String, ctx: Ctx) -> impl IntoView {
                     </p>
                     <StoreFlag c=c.clone() ctx />
                     <table class="lessons">
-                        <thead><tr><th>"#"</th><th>"Lesson"</th><th>"Notes"</th><th>"Exercises"</th>{edits().then(|| view! { <th>"Order"</th> })}</tr></thead>
+                        <thead><tr><th>""</th><th>"Lesson"</th><th>"Notes"</th><th>"Exercises"</th><th>"In Bahussuta"</th>{builds().then(|| view! { <th>""</th> })}</tr></thead>
                         <tbody>
-                            {lessons.into_iter().map(|l| {
+                            {lessons.into_iter().zip(labels).enumerate().map(|(i, (l, label))| {
                                 let t = tally(&counts, &c.id, Some(l.number));
-                                view! { <LessonRow l t edits=edits() /> }
+                                view! { <LessonRow l label t index=i all builds=builds() ctx on_change /> }
                             }).collect_view()}
                         </tbody>
                     </table>
-                    {edits().then(|| view! { <p class="small muted">"Editors: change a lesson's topic or its place on the path (a number; script lessons sit just before the lesson they prepare for). Changes are saved with your name and kept in the history."</p> })}
+                    {builds().then(|| view! { <NewLesson all cur=c.id.clone() on_change /> })}
                 }.into_any()
             }
         }}
@@ -606,79 +633,223 @@ fn StoreFlag(c: Curriculum, ctx: Ctx) -> impl IntoView {
 }
 
 #[component]
-fn LessonRow(l: Lesson, t: HashMap<String, i64>, edits: bool) -> impl IntoView {
-    let topic = RwSignal::new(l.topic.clone());
-    let sort = RwSignal::new(l.sort.map(|s| s.to_string()).unwrap_or_default());
-    let saved = RwSignal::new(None::<String>);
+fn LessonRow(l: Lesson, label: String, t: HashMap<String, i64>, index: usize, all: StoredValue<Vec<Lesson>>, builds: bool, ctx: Ctx, on_change: Callback<()>) -> impl IntoView {
+    let msg = RwSignal::new(None::<String>);
     let key = format!("lessons?curriculum_id=eq.{}&number=eq.{}", enc(&l.curriculum_id), l.number);
-    let save = move |_| {
-        let key = key.clone();
-        let body = json!({ "topic": topic.get_untracked(), "sort": sort.get_untracked().parse::<f64>().ok() });
+    let live = t.iter().filter(|(s, _)| *s != "rejected").map(|(_, n)| n).sum::<i64>() > 0;
+    let stylus = if l.removed { ("removed", "Removed") } else if live { ("live", "Live") } else { ("pending", "Not yet: no exercises") };
+    // Swap places with the neighbour above or below (both changes are recorded).
+    let mv = move |up: bool| {
+        let v = all.get_value();
+        let j = if up { index.checked_sub(1) } else { Some(index + 1).filter(|j| *j < v.len()) };
+        let Some(j) = j else { return };
+        let (a, b) = (&v[index], &v[j]);
+        let (sa, sb) = (a.sort.unwrap_or(a.number as f64), b.sort.unwrap_or(b.number as f64));
+        let (na, nb) = if sa == sb { (if up { sb - 0.5 } else { sb + 0.5 }, sa) } else { (sb, sa) };
+        let (ka, kb) = (format!("lessons?curriculum_id=eq.{}&number=eq.{}", enc(&a.curriculum_id), a.number), format!("lessons?curriculum_id=eq.{}&number=eq.{}", enc(&b.curriculum_id), b.number));
         spawn_local(async move {
-            saved.set(Some(match db().patch(&key, &body).await { Ok(1) => "Saved".into(), Ok(_) => "Not allowed".into(), Err(e) => e }));
+            let r1 = db().patch(&ka, &json!({ "sort": na })).await;
+            let r2 = db().patch(&kb, &json!({ "sort": nb })).await;
+            match (r1, r2) { (Ok(1), Ok(1)) => on_change.run(()), (Err(e), _) | (_, Err(e)) => msg.set(Some(e)), _ => msg.set(Some("Not allowed".into())) }
+        });
+    };
+    let removed = l.removed;
+    let toggle = move |_| {
+        let key = key.clone();
+        spawn_local(async move {
+            match db().patch(&key, &json!({ "removed": !removed })).await { Ok(1) => on_change.run(()), Ok(_) => msg.set(Some("Not allowed".into())), Err(e) => msg.set(Some(e)) }
         });
     };
     let href = format!("#/c/{}/{}", enc(&l.curriculum_id), l.number);
-    // Reading lessons hold a phase-two unit's passage exercises (number 1000 + unit).
-    let label = if l.kind == "script" { format!("Script {}", l.number - 100) } else if l.kind == "reading" { format!("Unit {}", l.number - 1000) } else { l.number.to_string() };
+    let edited = l.edited_by.clone().map(|_| format!("edited by {}{}", ctx.name(&l.edited_by), l.edited_at.as_deref().map(|t| format!(", {}", &t[..10.min(t.len())])).unwrap_or_default()));
     view! {
-        <tr>
+        <tr class=if removed { "removed" } else { "" }>
             <td><a href=href.clone()>{label}</a></td>
-            <td>
-                {if edits {
-                    view! { <input class="wide" prop:value=move || topic.get() on:input=move |ev| topic.set(event_target_value(&ev)) /> }.into_any()
-                } else { view! { <a href=href.clone()>{l.topic.clone()}</a> }.into_any() }}
-            </td>
+            <td><a href=href.clone()>{l.topic.clone()}</a>{edited.map(|e| view! { <div class="small muted">{e}</div> })}</td>
             <td><span class=format!("badge {}", l.intro_status)>{l.intro_status.clone()}</span></td>
             <td><Progress t /></td>
-            {edits.then(|| view! {
+            <td><span class=format!("badge {}", stylus.0)>{stylus.1}</span></td>
+            {builds.then(|| view! {
                 <td class="nowrap">
-                    <input class="num" prop:value=move || sort.get() on:input=move |ev| sort.set(event_target_value(&ev)) />
-                    <button class="small" on:click=save>"Save"</button>
-                    {move || saved.get().map(|s| view! { <span class="small muted">" " {s}</span> })}
+                    <button class="small" title="Earlier on the path" on:click=move |_| mv(true)>"↑"</button>
+                    <button class="small" title="Later on the path" on:click=move |_| mv(false)>"↓"</button>
+                    <button class=if removed { "small" } else { "small bad" } on:click=toggle>{if removed { "Restore" } else { "Remove" }}</button>
+                    {move || msg.get().map(|s| view! { <span class="small error">" " {s}</span> })}
                 </td>
             })}
         </tr>
     }
 }
 
+/// A new lesson: a topic, its kind, and where it goes on the path. It reaches Bahussuta once
+/// it has an exercise.
+#[component]
+fn NewLesson(all: StoredValue<Vec<Lesson>>, cur: String, on_change: Callback<()>) -> impl IntoView {
+    let topic = RwSignal::new(String::new());
+    let kind = RwSignal::new("grammar".to_string());
+    let after = RwSignal::new(all.with_value(|v| v.len()));
+    let msg = RwSignal::new(None::<String>);
+    let add = move |ev: leptos::ev::SubmitEvent| {
+        ev.prevent_default();
+        let v = all.get_value();
+        // Scholar-made lessons are numbered from 9001: script lessons use 101+, reading units
+        // 1001+, and the ingestion engine's grammar lessons 1+.
+        let number = v.iter().map(|l| l.number).max().unwrap_or(0).max(9000) + 1;
+        let pos = after.get_untracked().min(v.len());
+        let sort_of = |l: &Lesson| l.sort.unwrap_or(l.number as f64);
+        let sort = match (pos.checked_sub(1).and_then(|i| v.get(i)), v.get(pos)) {
+            (Some(a), Some(b)) => (sort_of(a) + sort_of(b)) / 2.0,
+            (Some(a), None) => sort_of(a) + 1.0,
+            (None, Some(b)) => sort_of(b) - 1.0,
+            (None, None) => 1.0,
+        };
+        let k = kind.get_untracked();
+        let first = builder::Sec::empty(if k == "script" { "letters" } else { "explain" }).to_json();
+        let body = json!({ "curriculum_id": cur, "number": number, "topic": topic.get_untracked().trim(), "kind": k, "sort": sort, "intro": { "sections": [first] } });
+        let href = format!("#/c/{}/{number}", enc(&cur));
+        spawn_local(async move {
+            match db().post("lessons", &body).await {
+                Ok(()) => { on_change.run(()); let _ = web_sys::window().unwrap().location().set_hash(&href); }
+                Err(e) => msg.set(Some(e)),
+            }
+        });
+    };
+    view! {
+        <form class="panel stack" on:submit=add>
+            <h2>"Add a lesson"</h2>
+            <div class="fields">
+                <label>"Topic" <input required placeholder="e.g. the accusative singular" prop:value=move || topic.get() on:input=move |ev| topic.set(event_target_value(&ev)) /></label>
+                <label>"Kind" <select on:change=move |ev| kind.set(event_target_value(&ev))><option value="grammar">"Grammar"</option><option value="script">"Script or sounds"</option></select></label>
+                <label>"Place" <select on:change=move |ev| after.set(event_target_value(&ev).parse().unwrap_or(0))>
+                    <option value="0">"At the start"</option>
+                    {all.get_value().iter().enumerate().map(|(i, l)| view! { <option value=i + 1 selected=i + 1 == all.with_value(|v| v.len())>"After: " {l.topic.clone()}</option> }).collect_view()}
+                </select></label>
+            </div>
+            <div class="actions"><button class="button primary">"Add lesson"</button>{move || msg.get().map(|m| view! { <span class="error">{m}</span> })}</div>
+            <p class="small muted">"A new lesson reaches Bahussuta once it has at least one exercise."</p>
+        </form>
+    }
+}
+
 // ------------------------------------------------------------------ a lesson
 #[component]
 fn LessonPage(cur: String, number: i64, ctx: Ctx) -> impl IntoView {
-    let lesson = RwSignal::new(None::<Result<Lesson, String>>);
+    let lesson = RwSignal::new(None::<Result<Value, String>>);
+    let course = RwSignal::new(None::<Result<builder::CourseInfo, String>>);
     let items = RwSignal::new(None::<Result<Vec<Item>, String>>);
     let filter = RwSignal::new("open".to_string());
+    let editing = RwSignal::new(false);
+    let history = RwSignal::new(false);
     let load_lesson = {
         let cur = cur.clone();
         move || {
             let cur = cur.clone();
             spawn_local(async move {
                 let r = db()
-                    .get::<Vec<Lesson>>(&format!("lessons?curriculum_id=eq.{}&number=eq.{number}&select=*", enc(&cur)))
+                    .get::<Vec<Value>>(&format!("lessons?curriculum_id=eq.{}&number=eq.{number}&select=*", enc(&cur)))
                     .await
                     .and_then(|v| v.into_iter().next().ok_or_else(|| "No such lesson".to_string()));
                 lesson.set(Some(r));
             })
         }
     };
+    let load_items = {
+        let cur = cur.clone();
+        move || {
+            let cur = cur.clone();
+            spawn_local(async move {
+                items.set(Some(db().get::<Vec<Item>>(&format!("items?curriculum_id=eq.{}&lesson=eq.{number}&select=id,lesson,direction,prompt,answer,accepted_answers,tiles,verification,status,created_by,edited_by&order=id", enc(&cur))).await));
+            })
+        }
+    };
     load_lesson();
+    load_items();
     {
         let cur = cur.clone();
-        spawn_local(async move {
-            items.set(Some(db().get::<Vec<Item>>(&format!("items?curriculum_id=eq.{}&lesson=eq.{number}&select=id,lesson,direction,prompt,answer,accepted_answers,tiles,verification,status&order=id", enc(&cur))).await));
-        });
+        spawn_local(async move { course.set(Some(builder::CourseInfo::load(&cur).await)) });
     }
-    let cur2 = cur.clone();
+    let reload = Callback::new({ let f = load_lesson.clone(); move |_| f() });
+    let reload_items = Callback::new({ let f = load_items.clone(); move |_| f() });
+    let builds = move || ctx.me.with(|m| m.reviews());
+    let live_items = Signal::derive(move || items.with(|i| i.as_ref().and_then(|r| r.as_ref().ok()).map(|v| v.iter().filter(|x| x.status != "rejected").count()).unwrap_or(0)));
+    let existing = Signal::derive(move || items.with(|i| i.as_ref().and_then(|r| r.as_ref().ok()).map(|v| v.iter().map(|x| (x.direction.clone(), x.prompt.clone())).collect()).unwrap_or_default()));
     view! {
         <p><a href=format!("#/c/{}", enc(&cur))>"‹ " {cur.clone()}</a></p>
-        {move || match lesson.get() {
-            None => view! { <p class="muted">"Loading…"</p> }.into_any(),
-            Some(Err(e)) => view! { <p class="error">{e}</p> }.into_any(),
-            Some(Ok(l)) => view! { <Notes l ctx on_change=Callback::new({ let f = load_lesson.clone(); move |_| f() }) /> }.into_any(),
+        {move || match (lesson.get(), course.get()) {
+            (Some(Err(e)), _) | (_, Some(Err(e))) => view! { <p class="error">{e}</p> }.into_any(),
+            (Some(Ok(l)), Some(Ok(c))) => {
+                let row = StoredValue::new(l.clone());
+                let cs = StoredValue::new(c);
+                let secs = builder::sections(&l["intro"]);
+                let script = l["kind"] == "script";
+                let removed = l["removed"].as_bool().unwrap_or(false);
+                let edited_by = l["edited_by"].as_str().map(str::to_string);
+                let engine = l["generated"].clone();
+                let engine_diff = (edited_by.is_some() && engine.is_object()).then(|| {
+                    let mut e = builder::Snapshot::of(&l);
+                    let now = e.clone();
+                    e.sections = builder::sections(&engine);
+                    builder::diff(&now, &e).into_iter().filter(|c| !matches!(c, builder::Change::Line(_))).collect::<Vec<_>>()
+                }).filter(|d| !d.is_empty());
+                let use_engine = {
+                    let (cur, engine) = (l["curriculum_id"].as_str().unwrap_or_default().to_string(), engine.clone());
+                    move |_| {
+                        let (cur, engine) = (cur.clone(), engine.clone());
+                        spawn_local(async move {
+                            if let Ok(1) = db().patch(&format!("lessons?curriculum_id=eq.{}&number=eq.{number}", enc(&cur)), &json!({ "intro": engine })).await { reload.run(()) }
+                        });
+                    }
+                };
+                view! {
+                    <h1>{if script { "Script lesson".to_string() } else if l["kind"] == "reading" { format!("Reading unit {}: passage exercises", number - 1000) } else { "Lesson".to_string() }} <span class="muted small">" #" {number}</span></h1>
+                    <p class="topic">{l["topic"].as_str().unwrap_or_default().to_string()}</p>
+                    <p class="small status-line">
+                        {move || {
+                            let n = live_items.get();
+                            if removed { view! { <span class="badge removed">"Removed"</span> " Hidden from Bahussuta; kept here with its history." }.into_any() }
+                            else if n == 0 { view! { <span class="badge pending">"Not in Bahussuta yet"</span> " It appears once it has an exercise." }.into_any() }
+                            else { view! { <span class="badge live">"Live in Bahussuta"</span> " Learners get each saved change the next time the course loads online." }.into_any() }
+                        }}
+                        {edited_by.clone().map(|_| view! { " Last edited by " {ctx.name(&edited_by)} " on " {l["edited_at"].as_str().unwrap_or_default().chars().take(16).collect::<String>().replace('T', " ")} ". Re-running the ingestion engine keeps this version." })}
+                        {(l["edited_by"].is_null()).then(|| view! { " Generated by the ingestion engine." })}
+                    </p>
+                    {move || if editing.get() {
+                        view! { <builder::LessonEditor row=row.get_value() course=cs on_done=Callback::new(move |saved: bool| { editing.set(false); if saved { reload.run(()) } }) /> }.into_any()
+                    } else {
+                        let secs = secs.clone();
+                        view! {
+                            <section class="panel">
+                                <div class="head">
+                                    <h2>"Teaching"</h2>
+                                    <span class=format!("badge {}", row.with_value(|r| r["intro_status"].as_str().unwrap_or_default().to_string()))>{row.with_value(|r| r["intro_status"].as_str().unwrap_or_default().to_string())}</span>
+                                    <span class="spacer"></span>
+                                    {builds().then(|| view! { <button class="button primary" on:click=move |_| editing.set(true)>"Edit lesson"</button> })}
+                                </div>
+                                {if secs.is_empty() { view! { <p class="muted">"No sections yet."</p> }.into_any() } else {
+                                    secs.iter().map(|x| view! { <div class="section"><div class="tag">{builder::kind_label(&x.kind)}</div>{builder::section_view(x)}</div> }).collect_view().into_any()
+                                }}
+                                <NotesReview row ctx on_change=reload />
+                            </section>
+                        }.into_any()
+                    }}
+                    {engine_diff.map(|d| view! {
+                        <details class="panel">
+                            <summary>"The ingestion engine's version of this lesson differs from the live one"</summary>
+                            <p class="small muted">"Before: the live version. After: what the engine generated."</p>
+                            <div class="changes">{builder::changes_view(d)}</div>
+                            {builds().then(|| view! { <button class="button" on:click=use_engine.clone()>"Use the engine's sections"</button> })}
+                        </details>
+                    })}
+                    <p><button class="link small" on:click=move |_| history.update(|h| *h = !*h)>{move || if history.get() { "Hide history" } else { "History: every version, with before and after" }}</button></p>
+                    {move || history.get().then(|| view! { <builder::LessonVersions row ctx can_edit=builds() on_change=reload /> })}
+                    <h2>"Exercises"</h2>
+                    {builds().then(|| view! { <builder::NewExercise course=cs lesson=row existing on_done=reload_items /> })}
+                }.into_any()
+            }
+            _ => view! { <p class="muted">"Loading…"</p> }.into_any(),
         }}
-        <h2>"Exercises"</h2>
         <div class="chips">
-            {[("open", "To review"), ("flag", "Flagged"), ("approved", "Accepted"), ("corrected", "Corrected"), ("rejected", "Rejected"), ("all", "All")].into_iter().map(|(k, label)| view! {
+            {[("open", "To review"), ("flag", "Flagged"), ("approved", "Accepted"), ("corrected", "Corrected or written"), ("rejected", "Removed"), ("all", "All")].into_iter().map(|(k, label)| view! {
                 <button class=move || if filter.get() == k { "chip on" } else { "chip" } on:click=move |_| filter.set(k.to_string())>{label}</button>
             }).collect_view()}
         </div>
@@ -689,14 +860,13 @@ fn LessonPage(cur: String, number: i64, ctx: Ctx) -> impl IntoView {
                 let f = filter.get();
                 let shown: Vec<Item> = list.into_iter().filter(|i| match f.as_str() {
                     "open" => i.status == "proposed",
-                    "flag" => i.status == "proposed" && i.verification["status"] == "flag",
+                    "flag" => i.verification["status"] == "flag" && i.status != "rejected",
                     "all" => true,
                     s => i.status == s,
                 }).collect();
                 if shown.is_empty() {
                     view! { <p class="muted">"Nothing here."</p> }.into_any()
                 } else {
-                    let _ = &cur2;
                     let on_change = Callback::new(move |n: Item| items.update(|l| {
                         if let Some(Ok(l)) = l {
                             if let Some(x) = l.iter_mut().find(|x| x.id == n.id) {
@@ -711,115 +881,33 @@ fn LessonPage(cur: String, number: i64, ctx: Ctx) -> impl IntoView {
     }
 }
 
-/// The lesson's teaching notes: the explanation (Markdown), its tables, its new words.
+/// Approve or reject the generated teaching notes (scholars review what the engine wrote).
 #[component]
-fn Notes(l: Lesson, ctx: Ctx, on_change: Callback<()>) -> impl IntoView {
-    let explain = l.intro["explain"].as_str().unwrap_or_default().to_string();
-    let draft = RwSignal::new(explain.clone());
-    let editing = RwSignal::new(false);
+fn NotesReview(row: StoredValue<Value>, ctx: Ctx, on_change: Callback<()>) -> impl IntoView {
     let notes = RwSignal::new(String::new());
     let error = RwSignal::new(None::<String>);
-    let history = RwSignal::new(false);
-    let cur = l.curriculum_id.clone();
-    let number = l.number;
+    let (cur, number) = row.with_value(|r| (r["curriculum_id"].as_str().unwrap_or_default().to_string(), r["number"].as_i64().unwrap_or(0)));
     let decide = move |decision: &'static str| {
-        let body = json!({
-            "curriculum_id": cur, "lesson": number, "decision": decision,
-            "correction": (decision == "correct").then(|| json!({ "explain": draft.get_untracked() })),
-            "notes": Some(notes.get_untracked()).filter(|n| !n.trim().is_empty()),
-        });
+        let body = json!({ "curriculum_id": cur, "lesson": number, "decision": decision, "notes": Some(notes.get_untracked()).filter(|n| !n.trim().is_empty()) });
         spawn_local(async move {
             match db().post("lesson_reviews", &body).await {
-                Ok(()) => { editing.set(false); on_change.run(()) }
+                Ok(()) => on_change.run(()),
                 Err(e) => error.set(Some(e)),
             }
         });
     };
-    let tables = l.intro["tables"].as_array().cloned().unwrap_or_default();
-    let words = l.intro["words"].as_array().cloned().unwrap_or_default();
-    let letters = l.intro["letters"].as_array().cloned().unwrap_or_default();
     let can = move || ctx.me.with(|m| m.reviews());
-    let key = format!("{}/{}", l.curriculum_id, l.number);
-    let (cur_h, num_h) = (l.curriculum_id.clone(), l.number);
-    view! {
-        <h1>{if l.kind == "script" { "Script lesson".to_string() } else if l.kind == "reading" { format!("Reading unit {}: passage exercises", l.number - 1000) } else { format!("Lesson {}", l.number) }}</h1>
-        <p class="topic">{l.topic.clone()}</p>
-        <section class="panel">
-            <div class="head">
-                <h2>"Notes"</h2>
-                <span class=format!("badge {}", l.intro_status)>{l.intro_status.clone()}</span>
+    move || can().then(|| {
+        let (a, r) = (decide.clone(), decide.clone());
+        view! {
+            <div class="actions">
+                <input class="wide" placeholder="Note for the record (optional)" prop:value=move || notes.get() on:input=move |ev| notes.set(event_target_value(&ev)) />
+                <button class="button good" on:click=move |_| a("accept")>"Approve notes"</button>
+                <button class="button bad" on:click=move |_| r("reject")>"Reject notes"</button>
+                {move || error.get().map(|e| view! { <p class="error">{e}</p> })}
             </div>
-            {move || if editing.get() {
-                view! {
-                    <div class="split">
-                        <textarea rows="16" prop:value=move || draft.get() on:input=move |ev| draft.set(event_target_value(&ev))></textarea>
-                        <div class="prose preview">{move || text::markdown(&draft.get())}</div>
-                    </div>
-                    <p class="small muted">"Markdown: blank line between paragraphs, \"- \" for a list, **bold**, *italic*."</p>
-                }.into_any()
-            } else {
-                view! { <div class="prose">{text::markdown(&explain)}</div> }.into_any()
-            }}
-            {tables.into_iter().map(text::table).collect_view()}
-            {(!letters.is_empty()).then(|| view! {
-                <div class="letters">{letters.into_iter().map(|x| view! {
-                    <div class="letter"><div class="glyph">{x["glyph"].as_str().unwrap_or_default().to_string()}</div>
-                    <b>{x["roman"].as_str().unwrap_or_default().to_string()}</b>
-                    <div class="small muted">{x["sound"].as_str().unwrap_or_default().to_string()}</div></div>
-                }).collect_view()}</div>
-            })}
-            {(!words.is_empty()).then(|| view! {
-                <h3>"New words"</h3>
-                <table class="words"><tbody>{words.into_iter().map(|w| view! {
-                    <tr><td class="serif">{w["headword"].as_str().unwrap_or_default().to_string()}</td><td>{w["gloss"].as_str().unwrap_or_default().to_string()}</td>
-                    <td class="muted">{w["pos"].as_str().unwrap_or_default().to_string()}</td><td class="muted num">{w["count"].as_f64().map(|c| format!("{c:.0}×"))}</td></tr>
-                }).collect_view()}</tbody></table>
-                <p class="small muted">"Tables and word lists are generated from the morphology and corpus counts; correct a gloss in the ingest curriculum (glosses) for now."</p>
-            })}
-            {move || can().then(|| {
-                let (d1, d2, d3) = (decide.clone(), decide.clone(), decide.clone());
-                view! {
-                <div class="actions">
-                    <input class="wide" placeholder="Note for the record (optional)" prop:value=move || notes.get() on:input=move |ev| notes.set(event_target_value(&ev)) />
-                    {move || if editing.get() {
-                        let d = d1.clone();
-                        view! {
-                            <button class="button primary" on:click=move |_| d("correct")>"Save correction"</button>
-                            <button class="button" on:click=move |_| editing.set(false)>"Cancel"</button>
-                        }.into_any()
-                    } else {
-                        let (a, r) = (d2.clone(), d3.clone());
-                        view! {
-                            <button class="button good" on:click=move |_| a("accept")>"Accept"</button>
-                            <button class="button" on:click=move |_| editing.set(true)>"Correct"</button>
-                            <button class="button bad" on:click=move |_| r("reject")>"Reject"</button>
-                        }.into_any()
-                    }}
-                    {move || error.get().map(|e| view! { <p class="error">{e}</p> })}
-                </div>
-            }})}
-            <button class="link small" on:click=move |_| history.update(|h| *h = !*h)>{move || if history.get() { "Hide history" } else { "History" }}</button>
-            {move || history.get().then(|| view! { <LessonHistory cur=cur_h.clone() number=num_h key=key.clone() ctx /> })}
-        </section>
-    }
-}
-
-#[component]
-fn LessonHistory(cur: String, number: i64, key: String, ctx: Ctx) -> impl IntoView {
-    let rows = RwSignal::new(None::<Result<Vec<(String, String)>, String>>);
-    spawn_local(async move {
-        let r = async {
-            let rv = db().get::<Vec<Value>>(&format!("lesson_reviews?curriculum_id=eq.{}&lesson=eq.{number}&order=created_at.desc", enc(&cur))).await?;
-            let ch = db().get::<Vec<Value>>(&format!("content_history?table_name=eq.lessons&row_key=eq.{}&order=changed_at.desc", enc(&key))).await?;
-            let mut out: Vec<(String, String)> = rv.iter().map(|r| (r["created_at"].as_str().unwrap_or_default().to_string(), review_line(&ctx, r))).collect();
-            out.extend(ch.iter().map(|h| (h["changed_at"].as_str().unwrap_or_default().to_string(), format!("Changed by {} (previous version kept)", ctx.name(&h["changed_by"].as_str().map(str::to_string))))));
-            out.sort_by(|a, b| b.0.cmp(&a.0));
-            Ok::<_, String>(out)
         }
-        .await;
-        rows.set(Some(r));
-    });
-    view! { <HistoryList rows /> }
+    })
 }
 
 fn review_line(ctx: &Ctx, r: &Value) -> String {
@@ -984,9 +1072,18 @@ fn People(ctx: Ctx) -> impl IntoView {
     let load = move || spawn_local(async move { list.set(Some(db().get::<Vec<Scholar>>("scholars?select=*&order=created_at.desc").await)) });
     load();
     let admin = move || ctx.me.with(|m| m.role() == "admin");
+    let me = ctx.me.with_untracked(|m| match m { Me::Ready(_, s) => s.user_id.clone(), _ => String::new() });
+    let note = RwSignal::new(None::<String>);
     view! {
         <h1>"People"</h1>
-        <p class="muted">"New accounts start as pending. Scholars review; editors also change curricula and lesson order; admins manage accounts."</p>
+        <ul class="small muted roles">
+            <li><b>"blocked"</b>": can sign in and read, but can't change anything, not even their own profile."</li>
+            <li><b>"pending"</b>": a new account waiting for approval; can browse like a learner."</li>
+            <li><b>"scholar"</b>": reviews exercises and lesson notes, and builds lessons and exercises."</li>
+            <li><b>"editor"</b>": also edits languages, texts, curricula, vocabulary and readings, deletes, sets course status, and sees archived courses."</li>
+            <li><b>"admin"</b>": also manages accounts and marks courses store-ready. You can't change your own role."</li>
+        </ul>
+        {move || note.get().map(|n| view! { <p class="error">{n}</p> })}
         {move || match (admin(), list.get()) {
             (false, _) => view! { <p class="error">"Only admins manage accounts."</p> }.into_any(),
             (_, None) => view! { <p class="muted">"Loading…"</p> }.into_any(),
@@ -996,11 +1093,16 @@ fn People(ctx: Ctx) -> impl IntoView {
                     <thead><tr><th>"Name"</th><th>"Affiliation"</th><th>"ORCID iD"</th><th>"Email"</th><th>"Role"</th></tr></thead>
                     <tbody>{v.into_iter().map(|s| {
                         let uid = s.user_id.clone();
+                        let mine = uid == me;
                         let change = move |ev: leptos::ev::Event| {
                             let role = event_target_value(&ev);
                             let uid = uid.clone();
                             spawn_local(async move {
-                                let _ = db().patch(&format!("scholars?user_id=eq.{uid}"), &json!({ "role": role })).await;
+                                note.set(match db().patch(&format!("scholars?user_id=eq.{uid}"), &json!({ "role": role })).await {
+                                    Ok(1) => None,
+                                    Ok(_) => Some("Not allowed.".into()),
+                                    Err(e) => Some(e),
+                                });
                                 load();
                             });
                         };
@@ -1010,8 +1112,8 @@ fn People(ctx: Ctx) -> impl IntoView {
                                 <td>{s.affiliation.clone()}</td>
                                 <td>{s.orcid.clone().map(|o| view! { <a href=format!("https://orcid.org/{o}") target="_blank" rel="noopener">{o.clone()}</a> })}</td>
                                 <td class="small">{s.email.clone()}</td>
-                                <td><select on:change=change>
-                                    {["pending", "scholar", "editor", "admin"].into_iter().map(|r| view! { <option value=r selected=s.role == r>{r}</option> }).collect_view()}
+                                <td><select on:change=change disabled=mine title=if mine { "You can't change your own role" } else { "" }>
+                                    {["blocked", "pending", "scholar", "editor", "admin"].into_iter().map(|r| view! { <option value=r selected=s.role == r>{r}</option> }).collect_view()}
                                 </select></td>
                             </tr>
                         }
