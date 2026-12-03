@@ -1,0 +1,25 @@
+[package]
+name = "colophon-studio"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Colophon studio: scholars review and edit Stylus courses in the browser."
+
+# Built on its own for the browser (wasm32), so it isn't part of the ingest workspace.
+[workspace]
+
+[dependencies]
+leptos = { version = "0.8", features = ["csr"] }
+gloo-net = { version = "0.6", default-features = false, features = ["http", "json"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+js-sys = "0.3"
+wasm-bindgen = "0.2"
+web-sys = { version = "0.3", features = ["Window", "Location", "Storage", "History", "HtmlSelectElement"] }
+base64 = "0.22"
+console_error_panic_hook = "0.1"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
