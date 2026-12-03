@@ -291,12 +291,13 @@ fn SignIn(cfg: Config, error: RwSignal<Option<String>>) -> impl IntoView {
 fn Register(session: Session, on_done: Callback<()>) -> impl IntoView {
     let name = RwSignal::new(session.name.clone().unwrap_or_default());
     let affiliation = RwSignal::new(String::new());
-    let orcid = RwSignal::new(String::new());
+    // Signed in with ORCID: the iD and name come from ORCID, so join straight away.
+    let from_orcid = session.orcid.clone();
+    let orcid = RwSignal::new(from_orcid.clone().unwrap_or_default());
     let error = RwSignal::new(None::<String>);
     let uid = session.user_id.clone();
     let email = session.email.clone();
-    let submit = move |ev: leptos::ev::SubmitEvent| {
-        ev.prevent_default();
+    let send = move || {
         let body = json!({
             "user_id": uid, "display_name": name.get_untracked().trim(),
             "affiliation": Some(affiliation.get_untracked().trim().to_string()).filter(|s| !s.is_empty()),
@@ -310,6 +311,11 @@ fn Register(session: Session, on_done: Callback<()>) -> impl IntoView {
             }
         });
     };
+    let submit = { let send = send.clone(); move |ev: leptos::ev::SubmitEvent| { ev.prevent_default(); send() } };
+    if from_orcid.is_some() && !name.get_untracked().trim().is_empty() {
+        send();
+    }
+    let locked = from_orcid.is_some();
     view! {
         <section class="panel narrow">
             <h1>"Join as a scholar"</h1>
@@ -317,7 +323,7 @@ fn Register(session: Session, on_done: Callback<()>) -> impl IntoView {
             <form class="stack" on:submit=submit>
                 <label>"Name" <input required prop:value=move || name.get() on:input=move |ev| name.set(event_target_value(&ev)) /></label>
                 <label>"Affiliation" <input placeholder="Optional" prop:value=move || affiliation.get() on:input=move |ev| affiliation.set(event_target_value(&ev)) /></label>
-                <label>"ORCID iD" <input placeholder="0000-0000-0000-0000" pattern="\\d{4}-\\d{4}-\\d{4}-\\d{3}[\\dX]" prop:value=move || orcid.get() on:input=move |ev| orcid.set(event_target_value(&ev)) /></label>
+                <label>"ORCID iD" <input readonly=locked placeholder="0000-0000-0000-0000" pattern="\\d{4}-\\d{4}-\\d{4}-\\d{3}[\\dX]" prop:value=move || orcid.get() on:input=move |ev| orcid.set(event_target_value(&ev)) /></label>
                 {move || error.get().map(|e| view! { <p class="error">{e}</p> })}
                 <button class="button primary">"Request access"</button>
             </form>

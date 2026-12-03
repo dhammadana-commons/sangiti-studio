@@ -37,6 +37,9 @@ pub struct Session {
     pub user_id: String,
     pub email: Option<String>,
     pub name: Option<String>,
+    /// The ORCID iD, when the account signed in with ORCID (its `sub` claim).
+    #[serde(default)]
+    pub orcid: Option<String>,
 }
 
 const SESSION_KEY: &str = "colophon:session";
@@ -73,7 +76,12 @@ fn claims(jwt: &str) -> Value {
 fn session_from(access: &str, refresh: &str, expires_in: f64) -> Session {
     let c = claims(access);
     let meta = &c["user_metadata"];
-    let name = ["full_name", "name", "preferred_username"].iter().find_map(|k| meta[*k].as_str()).map(str::to_string);
+    let given = [meta["given_name"].as_str(), meta["family_name"].as_str()].into_iter().flatten().collect::<Vec<_>>().join(" ");
+    let name = ["full_name", "name", "preferred_username"].iter().find_map(|k| meta[*k].as_str()).map(str::to_string)
+        .or_else(|| Some(given).filter(|g| !g.is_empty()));
+    let orcid = (meta["iss"].as_str().is_some_and(|i| i.trim_end_matches('/') == "https://orcid.org"))
+        .then(|| meta["sub"].as_str().map(str::to_string))
+        .flatten();
     Session {
         access_token: access.into(),
         refresh_token: refresh.into(),
@@ -81,6 +89,7 @@ fn session_from(access: &str, refresh: &str, expires_in: f64) -> Session {
         user_id: c["sub"].as_str().unwrap_or_default().into(),
         email: c["email"].as_str().filter(|e| !e.is_empty()).map(str::to_string),
         name,
+        orcid,
     }
 }
 
@@ -166,6 +175,9 @@ pub async fn fresh(cfg: &Config) -> Option<Session> {
     let mut n = session_from(v["access_token"].as_str()?, v["refresh_token"].as_str()?, v["expires_in"].as_f64().unwrap_or(3600.0));
     if n.name.is_none() {
         n.name = s.name;
+    }
+    if n.orcid.is_none() {
+        n.orcid = s.orcid;
     }
     save_session(Some(&n));
     Some(n)
