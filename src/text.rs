@@ -1,4 +1,5 @@
-//! Lesson notes use a small Markdown subset (paragraphs, "- " lists, **bold**, *italic*),
+//! Lesson notes use a small Markdown subset (paragraphs, "- " lists, **bold**, *italic*,
+//! {target-language words}),
 //! rendered as elements, never as HTML, so what a scholar types can't inject markup. The
 //! same subset as the Stylus app, so the preview matches what learners see.
 
@@ -42,6 +43,9 @@ fn inline(text: &str) -> Vec<AnyView> {
 }
 
 pub fn markdown(md: &str) -> AnyView {
+    // {word} marks target-language text (Stylus shows it in the native script); here it
+    // reads as italic, like any other cited word.
+    let md = md.replace('{', "*").replace('}', "*");
     md.trim()
         .split("\n\n")
         .map(str::trim)
