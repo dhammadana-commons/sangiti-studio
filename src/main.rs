@@ -42,6 +42,23 @@ struct Curriculum {
     store_ready: bool,
     #[serde(default)]
     store_ready_at: Option<String>,
+    /// The curriculum's text, embedded for its `archived` flag (migration 0006).
+    #[serde(default)]
+    texts: Option<TextFlags>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, PartialEq)]
+struct TextFlags {
+    #[serde(default)]
+    archived: bool,
+}
+
+impl Curriculum {
+    /// Archived texts (non-Buddhist courses retired in Dec 2026) stay in the database but
+    /// are hidden from learners; the studio hides them too unless asked.
+    fn archived(&self) -> bool {
+        self.texts.as_ref().is_some_and(|t| t.archived)
+    }
 }
 
 /// Review coverage of a course (view course_readiness), shown next to the store flag.
@@ -397,9 +414,10 @@ fn Progress(t: HashMap<String, i64>) -> impl IntoView {
 #[component]
 fn Home() -> impl IntoView {
     let data = RwSignal::new(None::<Result<(Vec<Curriculum>, Vec<Count>), String>>);
+    let show_archived = RwSignal::new(false);
     spawn_local(async move {
         let r = async {
-            let c = db().get::<Vec<Curriculum>>("curricula?select=*&order=language_id,id").await?;
+            let c = db().get::<Vec<Curriculum>>("curricula?select=*,texts(archived)&order=language_id,id").await?;
             let n = db().get::<Vec<Count>>("item_counts?select=*").await?;
             Ok::<_, String>((c, n))
         }
@@ -411,23 +429,35 @@ fn Home() -> impl IntoView {
         {move || match data.get() {
             None => view! { <p class="muted">"Loading…"</p> }.into_any(),
             Some(Err(e)) => view! { <p class="error">{e}</p> }.into_any(),
-            Some(Ok((cs, counts))) => view! {
+            Some(Ok((cs, counts))) => {
+                let hidden = cs.iter().filter(|c| c.archived()).count();
+                let shown: Vec<Curriculum> = cs.into_iter().filter(|c| show_archived.get() || !c.archived()).collect();
+                view! {
+                {(hidden > 0).then(|| view! {
+                    <label class="small muted">
+                        <input type="checkbox" prop:checked=move || show_archived.get()
+                            on:change=move |_| show_archived.update(|v| *v = !*v) />
+                        {format!(" Show {hidden} archived course{}", if hidden == 1 { "" } else { "s" })}
+                    </label>
+                })}
                 <div class="list">
-                    {cs.into_iter().map(|c| {
+                    {shown.into_iter().map(|c| {
                         let t = tally(&counts, &c.id, None);
                         view! {
                             <a class="row" href=format!("#/c/{}", enc(&c.id))>
                                 <div>
                                     <div class="title">{c.title.clone()}</div>
                                     <div class="small muted">{c.language_id.clone()} " · " {c.id.clone()} " · " <span class=format!("badge {}", c.status)>{c.status.clone()}</span>
-                                        {c.store_ready.then(|| view! { " " <span class="badge store">"in store builds"</span> })}</div>
+                                        {c.store_ready.then(|| view! { " " <span class="badge store">"in store builds"</span> })}
+                                        {c.archived().then(|| view! { " " <span class="badge">"archived"</span> })}</div>
                                 </div>
                                 <div class="right"><Progress t /></div>
                             </a>
                         }
                     }).collect_view()}
                 </div>
-            }.into_any(),
+                }.into_any()
+            }
         }}
     }
 }
