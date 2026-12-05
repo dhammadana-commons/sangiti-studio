@@ -37,7 +37,7 @@ struct Curriculum {
     language_id: String,
     #[serde(default)]
     order_source: Option<Value>,
-    /// Shown in Bahussuta's store builds (migration 0007); absent before it is applied.
+    /// Shown in Bahussuta's store builds (migration 0008); absent before it is applied.
     #[serde(default)]
     store_ready: bool,
     #[serde(default)]
@@ -557,7 +557,7 @@ fn StoreFlag(c: Curriculum, ctx: Ctx) -> impl IntoView {
             <p class="small muted">"Store builds of Bahussuta (Play Store, App Store) offer only courses marked ready; preview builds offer every course. Only admins change this."</p>
             {move || match cov.get() {
                 None => None,
-                Some(Err(_)) | Some(Ok(None)) => Some(view! { <p class="small muted">"Review coverage isn't available yet (database migration 0007)."</p> }.into_any()),
+                Some(Err(_)) | Some(Ok(None)) => Some(view! { <p class="small muted">"Review coverage isn't available yet (database migration 0008)."</p> }.into_any()),
                 Some(Ok(Some(r))) => {
                     let gaps = r.gaps();
                     Some(if gaps.is_empty() {
