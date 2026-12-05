@@ -353,6 +353,7 @@ fn SignIn(cfg: Config, error: RwSignal<Option<String>>) -> impl IntoView {
                 </form>
             })}
             <p class="muted small">"New accounts start as pending until an admin approves them. Learners never need an account. "<a href="privacy.html">"Privacy"</a></p>
+            <p class="muted small">"The studio and the course engine were written with the help of an AI coding assistant, and some lesson notes, templates and glosses you review here were drafted with it. Exercises are computed by fixed rules, and nothing here calls an AI model. "<a href="https://github.com/dhammadana-commons/sangiti/blob/main/AI-USE.md" target="_blank" rel="noopener">"How AI was and wasn't used"</a></p>
         </section>
     }
 }
