@@ -214,6 +214,14 @@ impl Db {
         let r = self.auth(Request::post(&self.url(path))).await.header("Prefer", "return=minimal").json(body).map_err(|e| e.to_string())?.send().await.map_err(|e| e.to_string())?;
         if r.ok() { Ok(()) } else { Err(error_text(r).await) }
     }
+    /// A database function (PostgREST `rpc/`), as the signed-in scholar.
+    pub async fn rpc<T: serde::de::DeserializeOwned>(&self, name: &str, args: &Value) -> Result<T, String> {
+        let r = self.auth(Request::post(&self.url(&format!("rpc/{name}")))).await.json(args).map_err(|e| e.to_string())?.send().await.map_err(|e| e.to_string())?;
+        if !r.ok() {
+            return Err(error_text(r).await);
+        }
+        r.json().await.map_err(|e| e.to_string())
+    }
     /// PATCH, returning how many rows changed (0 means the policies didn't allow it).
     pub async fn patch(&self, path: &str, body: &Value) -> Result<usize, String> {
         let r = self.auth(Request::patch(&self.url(path))).await.header("Prefer", "return=representation").json(body).map_err(|e| e.to_string())?.send().await.map_err(|e| e.to_string())?;

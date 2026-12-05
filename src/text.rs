@@ -67,10 +67,10 @@ const LABELS: &[(&str, &str)] = &[
     ("dat", "Dative"), ("abl", "Ablative"), ("gen", "Genitive"), ("loc", "Locative"),
     ("1st", "1st person"), ("2nd", "2nd person"), ("3rd", "3rd person"), ("sg", "Singular"), ("du", "Dual"), ("pl", "Plural"),
     ("masc", "Masculine"), ("fem", "Feminine"), ("neut", "Neuter"),
-    ("pres", "Present"), ("impf", "Imperfect"), ("fut", "Future"), ("aor", "Aorist"), ("perf", "Perfect"),
+    ("pres", "Present"), ("pr", "Present"), ("opt", "Optative"), ("imp", "Imperative"), ("impf", "Imperfect"), ("fut", "Future"), ("aor", "Aorist"), ("perf", "Perfect"),
     ("act", "Active"), ("mid", "Middle"), ("pass", "Passive"),
 ];
-fn label(v: &str) -> String {
+pub fn label(v: &str) -> String {
     LABELS.iter().find(|(k, _)| *k == v).map(|(_, l)| l.to_string()).unwrap_or_else(|| v.to_string())
 }
 fn strs(v: &Value) -> Vec<String> {
