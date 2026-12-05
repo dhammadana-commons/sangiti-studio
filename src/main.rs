@@ -519,6 +519,7 @@ fn Course(id: String, ctx: Ctx) -> impl IntoView {
                         } else { view! { <span class=format!("badge {}", c.status)>{c.status.clone()}</span> }.into_any() }}
                         {move || note.get().map(|n| view! { <span class="muted">" " {n}</span> })}
                     </p>
+                    <StoreFlag c=c.clone() ctx />
                     <table class="lessons">
                         <thead><tr><th>"#"</th><th>"Lesson"</th><th>"Notes"</th><th>"Exercises"</th>{edits().then(|| view! { <th>"Order"</th> })}</tr></thead>
                         <tbody>
@@ -528,7 +529,6 @@ fn Course(id: String, ctx: Ctx) -> impl IntoView {
                             }).collect_view()}
                         </tbody>
                     </table>
-                    <StoreFlag c=c.clone() ctx />
                     {edits().then(|| view! { <p class="small muted">"Editors: change a lesson's topic or its place on the path (a number; script lessons sit just before the lesson they prepare for). Changes are saved with your name and kept in the history."</p> })}
                 }.into_any()
             }
