@@ -1,18 +1,21 @@
-/* Saṅgīti studio: the same scholastic palette as Bahussuta, tuned for desk work. */
+/* Saṅgīti studio: the Dhammadāna brand palette (navy and gold from the logo, on its paper).
+   Values come from sangiti/brand/tokens.css (docs/brand.md there); keep in step. */
 :root {
   color-scheme: light dark;
-  --bg: #f3eddf; --surface: #fffcf4; --ink: #1d2a4a; --muted: #6d6a66; --line: #e2d8c3;
-  --accent: #a9802f; --accent-ink: #fffcf4; --lapis: #2c4a8a;
-  --good: #4a6b34; --good-bg: #e6eedb; --bad: #a2482f; --bad-bg: #f6e2da; --flag: #9a6a00; --flag-bg: #f7ebcc;
+  --bg: #F4F5EF; --surface: #FDFEFA; --ink: #0F1A2F; --muted: #4D5666; --line: #D1CABC;
+  --accent: #B99957; --accent-text: #7C5E17; --accent-ink: #0F1A2F; --lapis: #1E3560;
+  --good: #3F6130; --good-bg: #E3ECD8; --bad: #9A3F27; --bad-bg: #F6E2DA; --flag: #7C5E17; --flag-bg: #F1E3C7;
   --display: "EB Garamond", "Noto Serif", Georgia, serif;
   --serif: "Noto Serif", Georgia, serif;
   --sans: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --logo: url("brand/dhammadana-logo.svg");
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #10142a; --surface: #182042; --ink: #ece4cf; --muted: #a7a3b0; --line: #2a3360;
-    --accent: #d6b15c; --accent-ink: #10142a; --lapis: #8fb0f0;
-    --good: #9ccc83; --good-bg: #1e3524; --bad: #f0a08c; --bad-bg: #42231d; --flag: #e8c15a; --flag-bg: #3a3218;
+    --bg: #0A1424; --surface: #131E31; --ink: #F4F5EF; --muted: #AAB1BE; --line: #364051;
+    --accent: #B99957; --accent-text: #CCAD6E; --accent-ink: #0A1424; --lapis: #9DB8E8;
+    --good: #9CCC83; --good-bg: #1C3322; --bad: #F0A08C; --bad-bg: #40221C; --flag: #CCAD6E; --flag-bg: #372C15;
+    --logo: url("brand/dhammadana-logo-reverse.svg");
   }
 }
 * { box-sizing: border-box; }
@@ -24,8 +27,12 @@ h1 { font: 600 30px/1.2 var(--display); margin: 8px 0 8px; }
 h2 { font: 600 20px/1.3 var(--display); margin: 24px 0 8px; }
 h3 { font: 600 15px var(--sans); margin: 16px 0 6px; }
 .bar { display: flex; align-items: center; gap: 16px; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--surface); flex-wrap: wrap; }
-.brand { font: 600 20px var(--display); color: var(--ink); }
-.brand span { color: var(--accent); }
+.brand { font: 600 20px var(--display); color: var(--ink); display: inline-flex; align-items: center; gap: 10px; }
+.brand:hover { text-decoration: none; }
+.brand-logo { display: inline-block; width: 40px; aspect-ratio: 1830 / 1627; background: var(--logo) center / contain no-repeat; }
+.bar .brand-logo { width: 30px; aspect-ratio: 1; background-image: url("brand/dhammacakka.svg"); } /* full logo needs 64 px; the wheel stands in below that */
+.panel .brand-logo.big { display: block; width: 140px; margin: 4px auto 12px; }
+.brand span { color: var(--accent-text); }
 .bar nav { margin-left: auto; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
 .role { font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 0 6px; margin-left: 4px; }
 .muted { color: var(--muted); }
@@ -102,7 +109,7 @@ table.words td.num { text-align: right; }
 .item .meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .item .meta code { margin-left: auto; font-size: 11px; }
 .item .prompt { font: 400 19px/1.4 var(--serif); margin-top: 6px; }
-.item .answer { font: 400 17px/1.4 var(--serif); color: var(--accent); }
+.item .answer { font: 400 17px/1.4 var(--serif); color: var(--accent-text); }
 .item .checks { margin: 6px 0 0; padding-left: 18px; color: var(--flag); }
 .edit { border-top: 1px solid var(--line); padding-top: 10px; }
 .history { list-style: none; padding: 0; margin: 8px 0 0; font-size: 13px; }

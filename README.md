@@ -1,3 +1,5 @@
+<p align="center"><img src="brand/dhammadana-logo.svg" width="160" alt="Dhammadāna logo: the Dhamma wheel over an open book in an open hand"></p>
+
 # Saṅgīti studio
 
 [![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](https://creativecommons.org/licenses/by-nc-sa/4.0/)
@@ -40,6 +42,10 @@ Anyone can sign in and request access; the account starts as `pending`. An admin
 ```sql
 update public.scholars set role = 'admin' where user_id = '<your auth user id>';
 ```
+
+## Brand
+
+Colours, logo and favicon come from the Dhammadāna brand kit in Saṅgīti ([docs/brand.md](https://github.com/dhammadana-commons/sangiti/blob/main/docs/brand.md)). `style.css` copies its theme values and `brand/` holds the logo files it uses.
 
 ## Licence
 
