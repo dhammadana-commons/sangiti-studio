@@ -619,7 +619,8 @@ fn LessonRow(l: Lesson, t: HashMap<String, i64>, edits: bool) -> impl IntoView {
         });
     };
     let href = format!("#/c/{}/{}", enc(&l.curriculum_id), l.number);
-    let label = if l.kind == "script" { format!("Script {}", l.number - 100) } else { l.number.to_string() };
+    // Reading lessons hold a phase-two unit's passage exercises (number 1000 + unit).
+    let label = if l.kind == "script" { format!("Script {}", l.number - 100) } else if l.kind == "reading" { format!("Unit {}", l.number - 1000) } else { l.number.to_string() };
     view! {
         <tr>
             <td><a href=href.clone()>{label}</a></td>
@@ -741,7 +742,7 @@ fn Notes(l: Lesson, ctx: Ctx, on_change: Callback<()>) -> impl IntoView {
     let key = format!("{}/{}", l.curriculum_id, l.number);
     let (cur_h, num_h) = (l.curriculum_id.clone(), l.number);
     view! {
-        <h1>{if l.kind == "script" { "Script lesson".to_string() } else { format!("Lesson {}", l.number) }}</h1>
+        <h1>{if l.kind == "script" { "Script lesson".to_string() } else if l.kind == "reading" { format!("Reading unit {}: passage exercises", l.number - 1000) } else { format!("Lesson {}", l.number) }}</h1>
         <p class="topic">{l.topic.clone()}</p>
         <section class="panel">
             <div class="head">
