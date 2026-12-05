@@ -1,5 +1,7 @@
 # Saṅgīti studio
 
+[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](https://creativecommons.org/licenses/by-nc-sa/4.0/)
+
 Part of [Dhammadāna Commons](https://github.com/dhammadana-commons), which makes free courses for reading the Buddhist texts (Dhammadāna, the gift of the Dhamma). Content is always free; this repository holds only the studio's code.
 
 The web app where scholars review and correct the courses Bahussuta teaches: accept, reject or correct exercises and lesson notes, and (editors) change lesson topics, order and curriculum status. Every decision is recorded under the scholar's name, with the previous version kept.
@@ -38,3 +40,15 @@ Anyone can sign in and request access; the account starts as `pending`. An admin
 ```sql
 update public.scholars set role = 'admin' where user_id = '<your auth user id>';
 ```
+
+## Licence
+
+[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](https://creativecommons.org/licenses/by-nc-sa/4.0/)
+
+Copyright © 2026 Dhammadāna Commons contributors. Code and content are licensed under [Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International](LICENSE) (CC BY-NC-SA 4.0), unless `REUSE.toml` declares otherwise for a path. That means anyone may use, share and adapt this work for non-commercial purposes, with attribution, under the same licence. CC BY-NC-SA is not an OSI open-source licence; that is deliberate.
+
+**Dhammadāna.** These tools and courses are a gift of the Dhamma, and the Dhamma is not for sale. Please do not clone them into a paid product: the licence forbids it, and so does the spirit in which they are given.
+
+**Attribution.** Credit "Dhammadāna Commons contributors" with a link to this repository, plus the upstream sources listed in [SOURCES.md](https://github.com/dhammadana-commons/sangiti/blob/main/SOURCES.md) where you reuse course content.
+
+Contributions are welcome under the same licence, with a DCO sign-off: see [CONTRIBUTING.md](CONTRIBUTING.md).

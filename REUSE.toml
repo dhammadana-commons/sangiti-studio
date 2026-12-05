@@ -1,0 +1,7 @@
+version = 1
+
+[[annotations]]
+path = "**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Dhammadāna Commons contributors"
+SPDX-License-Identifier = "CC-BY-NC-SA-4.0"
