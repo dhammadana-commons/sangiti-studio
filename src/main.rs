@@ -235,7 +235,7 @@ fn App() -> impl IntoView {
     let reporting = RwSignal::new(false);
     view! {
         <header class="bar">
-            <a class="brand" href="#/">"Saṅgīti " <span>"studio"</span></a>
+            <a class="brand" href="#/"><span class="brand-logo" role="img" aria-label="Dhammadāna"></span>"Saṅgīti "<span>"studio"</span></a>
             <button class="link report" on:click=move |_| reporting.set(true)>"Report a problem"</button>
             {move || match me.get() {
                 Me::Ready(_, s) => view! {
@@ -307,6 +307,7 @@ fn SignIn(cfg: Config, error: RwSignal<Option<String>>) -> impl IntoView {
     };
     view! {
         <section class="panel narrow">
+            <span class="brand-logo big" role="img" aria-label="Dhammadāna"></span>
             <h1>"Saṅgīti studio"</h1>
             <p>"Scholars review and correct the courses Bahussuta teaches: exercises, lesson notes and lesson order. Every decision is recorded under your name."</p>
             {move || error.get().map(|e| view! { <p class="error">{e}</p> })}
