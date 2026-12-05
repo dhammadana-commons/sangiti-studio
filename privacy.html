@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy · Saṅgīti studio</title>
+  <link rel="icon" href="brand/favicon.svg" type="image/svg+xml">
+  <style>
+    :root { color-scheme: light dark; --bg: #F4F5EF; --ink: #0F1A2F; --muted: #4D5666; --lapis: #1E3560; }
+    @media (prefers-color-scheme: dark) { :root { --bg: #0A1424; --ink: #F4F5EF; --muted: #AAB1BE; --lapis: #9DB8E8; } }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 Georgia, "Noto Serif", serif; }
+    main { max-width: 720px; margin: 0 auto; padding: 24px 16px 48px; }
+    h1 { font-size: 30px; margin: 8px 0; } h2 { font-size: 20px; margin: 28px 0 6px; }
+    a { color: var(--lapis); } .muted { color: var(--muted); font-size: 14px; }
+  </style>
+</head>
+<body>
+<main>
+  <p><a href="./">← Saṅgīti studio</a></p>
+  <h1>Privacy</h1>
+  <p class="muted">Saṅgīti studio, run by Dhammadāna Commons. Last updated 5 December 2026.</p>
+
+  <p>Saṅgīti studio is where scholars review and edit the free Buddhist-language courses used by the Bahussuta app. It has no ads, no analytics and no tracking, and nothing is sold.</p>
+
+  <h2>What we keep</h2>
+  <ul>
+    <li><strong>Your sign-in.</strong> When you sign in with ORCID, GitHub, Google or an emailed link, our database host (Supabase) keeps your email address and the account id that provider gives us. We ask those providers for your basic profile only (name, email, and your ORCID iD for ORCID). We never see your password.</li>
+    <li><strong>Your scholar profile.</strong> The name, affiliation and ORCID iD you enter, and the role an admin gives you.</li>
+    <li><strong>Your contributions.</strong> Reviews, corrections and lesson edits, with your name, so that every change is credited.</li>
+    <li><strong>Problem reports</strong> you choose to send, which are filed as public GitHub issues without your email.</li>
+  </ul>
+
+  <h2>What is public</h2>
+  <p>Course content and the record of who reviewed or changed it (your name, affiliation and ORCID iD) are published openly under CC BY-NC-SA 4.0, because credit is part of scholarly review. Your email address is never published; only admins can see it.</p>
+
+  <h2>Who else handles it</h2>
+  <ul>
+    <li>Supabase hosts the database and sign-in.</li>
+    <li>GitHub Pages serves this website, and Google Fonts serves its typefaces. Like any web host, they see your IP address when you load the page.</li>
+    <li>The sign-in provider you pick (ORCID, GitHub or Google) knows that you signed in to Saṅgīti studio.</li>
+  </ul>
+
+  <h2>Your choices</h2>
+  <p>You can change your profile in the studio at any time. To delete your account, open an issue at <a href="https://github.com/dhammadana-commons/sangiti-studio/issues">github.com/dhammadana-commons/sangiti-studio/issues</a> or ask an admin. We then delete your sign-in and profile. Contributions already published stay in the open record, credited to you unless you ask us to make them anonymous.</p>
+</main>
+</body>
+</html>
