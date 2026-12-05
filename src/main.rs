@@ -37,6 +37,40 @@ struct Curriculum {
     language_id: String,
     #[serde(default)]
     order_source: Option<Value>,
+    /// Shown in Bahussuta's store builds (migration 0007); absent before it is applied.
+    #[serde(default)]
+    store_ready: bool,
+    #[serde(default)]
+    store_ready_at: Option<String>,
+}
+
+/// Review coverage of a course (view course_readiness), shown next to the store flag.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+struct Readiness {
+    items: i64,
+    items_reviewed: i64,
+    items_proposed: i64,
+    lessons: i64,
+    lesson_notes_reviewed: i64,
+    readings: i64,
+    readings_reviewed: i64,
+}
+
+impl Readiness {
+    /// The suggested bar: nothing left in 'proposed'. Advisory; the admin decides.
+    fn gaps(&self) -> Vec<String> {
+        let mut g = Vec::new();
+        if self.items_proposed > 0 {
+            g.push(format!("{} of {} exercises not yet reviewed", self.items_proposed, self.items));
+        }
+        if self.lesson_notes_reviewed < self.lessons {
+            g.push(format!("{} of {} lesson notes not yet reviewed", self.lessons - self.lesson_notes_reviewed, self.lessons));
+        }
+        if self.readings_reviewed < self.readings {
+            g.push(format!("{} of {} readings not yet reviewed", self.readings - self.readings_reviewed, self.readings));
+        }
+        g
+    }
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq)]
@@ -364,7 +398,7 @@ fn Home() -> impl IntoView {
     let data = RwSignal::new(None::<Result<(Vec<Curriculum>, Vec<Count>), String>>);
     spawn_local(async move {
         let r = async {
-            let c = db().get::<Vec<Curriculum>>("curricula?select=id,title,credit,status,language_id,order_source&order=language_id,id").await?;
+            let c = db().get::<Vec<Curriculum>>("curricula?select=*&order=language_id,id").await?;
             let n = db().get::<Vec<Count>>("item_counts?select=*").await?;
             Ok::<_, String>((c, n))
         }
@@ -384,7 +418,8 @@ fn Home() -> impl IntoView {
                             <a class="row" href=format!("#/c/{}", enc(&c.id))>
                                 <div>
                                     <div class="title">{c.title.clone()}</div>
-                                    <div class="small muted">{c.language_id.clone()} " · " {c.id.clone()} " · " <span class=format!("badge {}", c.status)>{c.status.clone()}</span></div>
+                                    <div class="small muted">{c.language_id.clone()} " · " {c.id.clone()} " · " <span class=format!("badge {}", c.status)>{c.status.clone()}</span>
+                                        {c.store_ready.then(|| view! { " " <span class="badge store">"in store builds"</span> })}</div>
                                 </div>
                                 <div class="right"><Progress t /></div>
                             </a>
@@ -462,10 +497,80 @@ fn Course(id: String, ctx: Ctx) -> impl IntoView {
                             }).collect_view()}
                         </tbody>
                     </table>
+                    <StoreFlag c=c.clone() ctx />
                     {edits().then(|| view! { <p class="small muted">"Editors: change a lesson's topic or its place on the path (a number; script lessons sit just before the lesson they prepare for). Changes are saved with your name and kept in the history."</p> })}
                 }.into_any()
             }
         }}
+    }
+}
+
+/// Whether Bahussuta's store builds (Play Store, App Store) offer this course. Preview builds
+/// show every course. A manual admin decision, informed by review coverage.
+#[component]
+fn StoreFlag(c: Curriculum, ctx: Ctx) -> impl IntoView {
+    let ready = RwSignal::new(c.store_ready);
+    let since = RwSignal::new(c.store_ready_at.clone());
+    let cov = RwSignal::new(None::<Result<Option<Readiness>, String>>);
+    let note = RwSignal::new(None::<String>);
+    let id = c.id.clone();
+    {
+        let id = id.clone();
+        spawn_local(async move {
+            let r = db().get::<Vec<Readiness>>(&format!("course_readiness?curriculum_id=eq.{}", enc(&id))).await;
+            cov.set(Some(r.map(|v| v.into_iter().next())));
+        });
+    }
+    let admin = move || ctx.me.with(|m| m.role() == "admin");
+    let toggle = move |ev: leptos::ev::Event| {
+        let on = event_target_checked(&ev);
+        let id = id.clone();
+        spawn_local(async move {
+            let r = db().patch(&format!("curricula?id=eq.{}", enc(&id)), &json!({ "store_ready": on })).await;
+            match r {
+                Ok(1) => {
+                    ready.set(on);
+                    since.set(None);
+                    note.set(Some(if on { "Marked store-ready.".into() } else { "Removed from store builds.".into() }));
+                }
+                Ok(_) => note.set(Some("Not allowed.".into())),
+                Err(e) => note.set(Some(e)),
+            }
+        });
+    };
+    view! {
+        <div class="store">
+            <p class="small">
+                {move || if admin() {
+                    view! {
+                        <label><input type="checkbox" prop:checked=move || ready.get() on:change=toggle.clone() />
+                            " Ready for the app stores"</label>
+                    }.into_any()
+                } else if ready.get() {
+                    view! { <span class="badge store">"in store builds"</span> }.into_any()
+                } else {
+                    view! { <span class="badge">"preview builds only"</span> }.into_any()
+                }}
+                {move || since.get().filter(|_| ready.get()).map(|t| view! { <span class="muted">" since " {t.chars().take(10).collect::<String>()}</span> })}
+                {move || note.get().map(|n| view! { <span class="muted">" " {n}</span> })}
+            </p>
+            <p class="small muted">"Store builds of Bahussuta (Play Store, App Store) offer only courses marked ready; preview builds offer every course. Only admins change this."</p>
+            {move || match cov.get() {
+                None => None,
+                Some(Err(_)) | Some(Ok(None)) => Some(view! { <p class="small muted">"Review coverage isn't available yet (database migration 0007)."</p> }.into_any()),
+                Some(Ok(Some(r))) => {
+                    let gaps = r.gaps();
+                    Some(if gaps.is_empty() {
+                        view! { <p class="small">"Everything in this course has been reviewed."</p> }.into_any()
+                    } else {
+                        view! {
+                            <p class="small">{if ready.get() { "Marked ready, but " } else { "Before marking it ready: " }}
+                                {gaps.join(", ")} "."</p>
+                        }.into_any()
+                    })
+                }
+            }}
+        </div>
     }
 }
 
