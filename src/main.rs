@@ -1,6 +1,6 @@
-//! Colophon studio: scholars sign in, review what the ingestion engine proposed (exercises
+//! Saṅgīti studio: scholars sign in, review what the ingestion engine proposed (exercises
 //! and lesson notes), correct it, and editors shape curricula. Every decision is a row in
-//! Colophon with the scholar's id; the database applies it and keeps the history.
+//! Saṅgīti with the scholar's id; the database applies it and keeps the history.
 
 mod api;
 mod text;
@@ -199,7 +199,7 @@ fn App() -> impl IntoView {
 
     view! {
         <header class="bar">
-            <a class="brand" href="#/">"Colophon " <span>"studio"</span></a>
+            <a class="brand" href="#/">"Saṅgīti " <span>"studio"</span></a>
             {move || match me.get() {
                 Me::Ready(_, s) => view! {
                     <nav>
@@ -269,8 +269,8 @@ fn SignIn(cfg: Config, error: RwSignal<Option<String>>) -> impl IntoView {
     };
     view! {
         <section class="panel narrow">
-            <h1>"Colophon studio"</h1>
-            <p>"Scholars review and correct the courses Stylus teaches: exercises, lesson notes and lesson order. Every decision is recorded under your name."</p>
+            <h1>"Saṅgīti studio"</h1>
+            <p>"Scholars review and correct the courses Bahussuta teaches: exercises, lesson notes and lesson order. Every decision is recorded under your name."</p>
             {move || error.get().map(|e| view! { <p class="error">{e}</p> })}
             <div class="stack">{buttons}</div>
             {cfg.email.then(|| view! {

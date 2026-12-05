@@ -1,5 +1,5 @@
 //! Supabase from the browser: auth (OAuth redirect or emailed link, with token refresh) and
-//! PostgREST reads and writes as the signed-in scholar. Row-level security in Colophon
+//! PostgREST reads and writes as the signed-in scholar. Row-level security in Saṅgīti
 //! decides what each request may do; the studio only shows or hides buttons to match.
 
 use base64::Engine;
