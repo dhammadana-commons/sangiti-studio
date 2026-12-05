@@ -1,7 +1,7 @@
 //! Lesson notes use a small Markdown subset (paragraphs, "- " lists, **bold**, *italic*,
 //! {target-language words}),
 //! rendered as elements, never as HTML, so what a scholar types can't inject markup. The
-//! same subset as the Stylus app, so the preview matches what learners see.
+//! same subset as the Bahussuta app, so the preview matches what learners see.
 
 use leptos::prelude::*;
 use serde_json::Value;
@@ -43,7 +43,7 @@ fn inline(text: &str) -> Vec<AnyView> {
 }
 
 pub fn markdown(md: &str) -> AnyView {
-    // {word} marks target-language text (Stylus shows it in the native script); here it
+    // {word} marks target-language text (Bahussuta shows it in the native script); here it
     // reads as italic, like any other cited word.
     let md = md.replace('{', "*").replace('}', "*");
     md.trim()

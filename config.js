@@ -1,4 +1,4 @@
-// Colophon connection for the studio. The publishable key is public by design: Colophon's
+// Saṅgīti connection for the studio. The publishable key is public by design: Saṅgīti's
 // row-level security decides what each signed-in scholar may read and change. Never put a
 // secret key here.
 //
