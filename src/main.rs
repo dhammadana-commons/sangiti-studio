@@ -335,10 +335,10 @@ fn SignIn(cfg: Config, error: RwSignal<Option<String>>) -> impl IntoView {
                         <input type="email" required placeholder="you@university.edu" prop:value=move || email.get() on:input=move |ev| email.set(event_target_value(&ev)) />
                     </label>
                     <button class="button" disabled=move || busy.get()>"Email me a link"</button>
-                    {move || sent.get().then(|| view! { <p class="ok">"Check your inbox for the link."</p> })}
+                    {move || sent.get().then(|| view! { <p class="ok">"Check your inbox for an email from Supabase Auth and open its link in this browser to sign in. It can take a minute; look in spam too."</p> })}
                 </form>
             })}
-            <p class="muted small">"New accounts start as pending until an admin approves them. Learners never need an account."</p>
+            <p class="muted small">"New accounts start as pending until an admin approves them. Learners never need an account. "<a href="privacy.html">"Privacy"</a></p>
         </section>
     }
 }
