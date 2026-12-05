@@ -114,3 +114,13 @@ table.words td.num { text-align: right; }
   table.lessons, table.people { display: block; overflow-x: auto; }
 }
 table.lessons td:first-child { white-space: nowrap; }
+
+/* Report a problem */
+.bar .report { font-size: 14px; color: var(--muted); }
+.scrim { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: grid; place-items: center; z-index: 20; padding: 16px; }
+.panel.dialog { width: 100%; max-width: 520px; display: grid; gap: 10px; margin: 0; }
+.panel.dialog h2 { margin: 0 0 4px; }
+.panel.dialog textarea { width: 100%; font: inherit; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.panel.dialog .check { display: flex; flex-direction: row; justify-content: flex-start; gap: 8px; align-items: center; font-size: 15px; color: var(--ink); margin: 0; }
+.panel.dialog .check input { width: auto; flex: none; margin: 0; accent-color: var(--lapis); }
+.panel.dialog .actions { display: flex; gap: 16px; align-items: center; }

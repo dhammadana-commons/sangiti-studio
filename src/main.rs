@@ -11,6 +11,7 @@ use leptos::task::spawn_local;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::collections::HashMap;
+use wasm_bindgen::JsCast;
 
 // ------------------------------------------------------------------ rows
 #[derive(Clone, Debug, Deserialize, PartialEq)]
@@ -197,9 +198,11 @@ fn App() -> impl IntoView {
         })
     };
 
+    let reporting = RwSignal::new(false);
     view! {
         <header class="bar">
             <a class="brand" href="#/">"Saṅgīti " <span>"studio"</span></a>
+            <button class="link report" on:click=move |_| reporting.set(true)>"Report a problem"</button>
             {move || match me.get() {
                 Me::Ready(_, s) => view! {
                     <nav>
@@ -212,6 +215,7 @@ fn App() -> impl IntoView {
                 _ => ().into_any(),
             }}
         </header>
+        {move || reporting.get().then(|| view! { <Report route open=reporting /> })}
         <main>
             {move || match me.get() {
                 Me::Loading => view! { <p class="muted">"Loading…"</p> }.into_any(),
@@ -915,4 +919,89 @@ fn Profile(ctx: Ctx) -> impl IntoView {
         </section>
     }
     .into_any()
+}
+
+// ------------------------------------------------------------------ problem reports
+/// "Report a problem": a write-only row in Saṅgīti's `reports` table, filed as a GitHub
+/// issue by an Action in sangiti (docs/reports.md). It carries the text typed and the page
+/// it was sent from, never who sent it.
+#[component]
+fn Report(route: RwSignal<Route>, open: RwSignal<bool>) -> impl IntoView {
+    let here = route.get_untracked();
+    let (cur, lesson) = match &here {
+        Route::Course(c) => (Some(c.clone()), None),
+        Route::Lesson(c, n) => (Some(c.clone()), Some(*n)),
+        _ => (None, None),
+    };
+    let kind = RwSignal::new(if lesson.is_some() { "content" } else { "app" });
+    let text = RwSignal::new(String::new());
+    let state = RwSignal::new(None::<Result<(), String>>);
+    let busy = RwSignal::new(false);
+    let hash = web_sys::window().and_then(|w| w.location().hash().ok()).unwrap_or_default();
+    let send = Callback::new(move |_: ()| {
+        let message: String = text.get_untracked().trim().chars().take(2000).collect();
+        if message.is_empty() {
+            return;
+        }
+        busy.set(true);
+        let body = json!({
+            "id": uuid(), "app": "studio", "app_version": env!("CARGO_PKG_VERSION"), "platform": "web",
+            "kind": kind.get_untracked(), "curriculum_id": cur.clone(), "lesson": lesson,
+            "screen": hash.trim_start_matches('#'), "message": message,
+            "context": { "route": hash.clone() },
+        });
+        spawn_local(async move {
+            state.set(Some(db().post("reports", &body).await));
+            busy.set(false);
+        });
+    });
+    let choice = move |k: &'static str, label: &'static str| view! {
+        <label class="check"><input type="radio" name="kind" prop:checked=move || kind.get() == k on:change=move |_| kind.set(k) />{label}</label>
+    };
+    view! {
+        <div class="scrim" on:click=move |ev| {
+            if ev.target() == ev.current_target() { open.set(false) }
+        }>
+            <section class="panel dialog" role="dialog" aria-label="Report a problem">
+                {move || match state.get() {
+                    Some(Ok(())) => view! {
+                        <h2>"Thank you"</h2>
+                        <p>"Sent. It becomes an issue for the team within a few hours."</p>
+                        <button class="button primary" on:click=move |_| open.set(false)>"Close"</button>
+                    }.into_any(),
+                    _ => view! {
+                        <h2>"Report a problem"</h2>
+                        {choice("content", "Something in a course is wrong")}
+                        {choice("app", "The studio isn't working properly")}
+                        {choice("other", "Something else")}
+                        <textarea rows="5" maxlength="2000" placeholder="What happened, and what did you expect?"
+                            prop:value=move || text.get() on:input=move |ev| text.set(event_target_value(&ev))></textarea>
+                        <p class="muted">"Sent with this page's address and nothing about you."</p>
+                        {move || state.get().and_then(|r| r.err()).map(|e| view! { <p class="error">{e}</p> })}
+                        <div class="actions">
+                            <button class="button primary" disabled=move || busy.get() || text.get().trim().is_empty() on:click=move |_| send.run(())>"Send report"</button>
+                            <button class="link" on:click=move |_| open.set(false)>"Cancel"</button>
+                        </div>
+                    }.into_any(),
+                }}
+            </section>
+        </div>
+    }
+}
+
+fn uuid() -> String {
+    let crypto = js_sys::Reflect::get(&js_sys::global(), &"crypto".into()).unwrap_or(wasm_bindgen::JsValue::UNDEFINED);
+    js_sys::Reflect::get(&crypto, &"randomUUID".into())
+        .ok()
+        .and_then(|f| f.dyn_into::<js_sys::Function>().ok())
+        .and_then(|f| f.call0(&crypto).ok())
+        .and_then(|v| v.as_string())
+        .unwrap_or_else(|| {
+            // randomUUID needs a secure context; fall back to a v4 UUID from Math.random.
+            let mut h: Vec<u8> = (0..32).map(|_| (js_sys::Math::random() * 16.0) as u8).collect();
+            h[12] = 4;
+            h[16] = 8 | (h[16] & 3);
+            let x: String = h.iter().map(|d| format!("{d:x}")).collect();
+            format!("{}-{}-{}-{}-{}", &x[0..8], &x[8..12], &x[12..16], &x[16..20], &x[20..32])
+        })
 }
