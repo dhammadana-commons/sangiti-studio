@@ -4,7 +4,7 @@ Part of [Dhammadāna Commons](https://github.com/dhammadana-commons), which make
 
 The web app where scholars review and correct the courses Bahussuta teaches: accept, reject or correct exercises and lesson notes, and (editors) change lesson topics, order and curriculum status. Every decision is recorded under the scholar's name, with the previous version kept.
 
-It is a static Rust/WebAssembly app (Leptos) that talks to Saṅgīti's Supabase directly: Supabase Auth for sign-in, PostgREST for reads and writes. Row-level security in the database decides what each account may do (see `db/migrations/0003_studio.sql` in the colophon repo); the app only shows or hides buttons to match. It works on phones too.
+It is a static Rust/WebAssembly app (Leptos) that talks to Saṅgīti's Supabase directly: Supabase Auth for sign-in, PostgREST for reads and writes. Row-level security in the database decides what each account may do (see `db/migrations/0003_studio.sql` in the sangiti repo); the app only shows or hides buttons to match. It works on phones too.
 
 ## Build and run
 
