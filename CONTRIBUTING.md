@@ -55,7 +55,7 @@ By making a contribution to this project, I certify that:
 
 ## Course content
 
-Target-language text proposed by AI is a proposal only: it must pass the deterministic verifier and scholar review before it ships. Scholars review and correct items in [Saṅgīti studio](https://dhammadana-commons.github.io/sangiti-studio/), where every decision is attributed.
+Target-language text proposed by AI is a proposal only: it must pass the deterministic verifier and scholar review before it ships. Scholars review and correct items in [Saṅgīti Studio](https://dhammadana-commons.github.io/sangiti-studio/), where every decision is attributed.
 
 ## Pull requests
 

@@ -210,6 +210,21 @@ impl Db {
         }
         r.json().await.map_err(|e| e.to_string())
     }
+    /// Every row of a query, page by page. PostgREST caps one response (Supabase: 1000 rows),
+    /// so a single `get` silently drops the rest. `path` must carry an `order=` for stable pages.
+    /// Stops at the first empty page, so a lower server cap still pages correctly.
+    pub async fn get_all<T: serde::de::DeserializeOwned>(&self, path: &str) -> Result<Vec<T>, String> {
+        const PAGE: usize = 1000;
+        let mut out = Vec::new();
+        loop {
+            let page: Vec<T> = self.get(&format!("{path}&limit={PAGE}&offset={}", out.len())).await?;
+            let n = page.len();
+            out.extend(page);
+            if n == 0 {
+                return Ok(out);
+            }
+        }
+    }
     pub async fn post(&self, path: &str, body: &Value) -> Result<(), String> {
         let r = self.auth(Request::post(&self.url(path))).await.header("Prefer", "return=minimal").json(body).map_err(|e| e.to_string())?.send().await.map_err(|e| e.to_string())?;
         if r.ok() { Ok(()) } else { Err(error_text(r).await) }

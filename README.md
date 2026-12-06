@@ -1,6 +1,6 @@
 <p align="center"><img src="brand/dhammadana-logo.svg" width="160" alt="Dhammadāna logo: the Dhamma wheel over an open book in an open hand"></p>
 
-# Saṅgīti studio
+# Saṅgīti Studio
 
 [![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](https://creativecommons.org/licenses/by-nc-sa/4.0/)
 
