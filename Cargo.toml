@@ -3,7 +3,7 @@ name = "sangiti-studio"
 version = "0.1.0"
 edition = "2021"
 publish = false
-description = "Saṅgīti studio: scholars review and edit Bahussuta courses in the browser."
+description = "Saṅgīti Studio: scholars review and edit Bahussuta courses in the browser."
 
 # Built on its own for the browser (wasm32), so it isn't part of the ingest workspace.
 [workspace]

@@ -1,4 +1,4 @@
-//! Saṅgīti studio: scholars sign in, review what the ingestion engine proposed (exercises
+//! Saṅgīti Studio: scholars sign in, review what the ingestion engine proposed (exercises
 //! and lesson notes), correct it, and editors shape curricula. Every decision is a row in
 //! Saṅgīti with the scholar's id; the database applies it and keeps the history.
 
@@ -339,7 +339,7 @@ fn SignIn(cfg: Config, error: RwSignal<Option<String>>) -> impl IntoView {
     view! {
         <section class="panel narrow">
             <span class="brand-logo big" role="img" aria-label="Dhammadāna"></span>
-            <h1>"Saṅgīti studio"</h1>
+            <h1>"Saṅgīti Studio"</h1>
             <p>"Scholars review and correct the courses Bahussuta teaches: exercises, lesson notes and lesson order. Every decision is recorded under your name."</p>
             {move || error.get().map(|e| view! { <p class="error">{e}</p> })}
             <div class="stack">{buttons}</div>
@@ -433,7 +433,7 @@ fn Home() -> impl IntoView {
     spawn_local(async move {
         let r = async {
             let c = db().get::<Vec<Curriculum>>("curricula?select=*,texts(archived)&order=language_id,id").await?;
-            let n = db().get::<Vec<Count>>("item_counts?select=*").await?;
+            let n = db().get_all::<Count>("item_counts?select=*&order=curriculum_id,lesson,status").await?;
             Ok::<_, String>((c, n))
         }
         .await;
@@ -488,7 +488,7 @@ fn Course(id: String, ctx: Ctx) -> impl IntoView {
                 let r = async {
                     let c = db().get::<Vec<Curriculum>>(&format!("curricula?id=eq.{}&select=*", enc(&id))).await?.into_iter().next().ok_or("No such course")?;
                     let l = db().get::<Vec<Lesson>>(&format!("lessons?curriculum_id=eq.{}&select=curriculum_id,number,topic,kind,sort,intro_status,removed,edited_by,edited_at&order=sort,number", enc(&id))).await?;
-                    let n = db().get::<Vec<Count>>(&format!("item_counts?curriculum_id=eq.{}", enc(&id))).await?;
+                    let n = db().get_all::<Count>(&format!("item_counts?curriculum_id=eq.{}&order=lesson,status", enc(&id))).await?;
                     Ok::<_, String>((c, l, n))
                 }
                 .await;

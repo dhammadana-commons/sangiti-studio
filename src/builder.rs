@@ -876,7 +876,7 @@ async fn sentence_item(cur: &str, lesson: i64, code: &str, licence: &str, into: 
         .iter()
         .map(|r| json!({ "name": if r["known"] == true { "known form" } else { "unknown form" }, "ok": r["known"] == true, "detail": format!("{}: {}", s(r, "word"), if r["known"] == true { analyses(&r["analyses"]) } else { "not among the course's verified forms".into() }) }))
         .collect();
-    let verification = json!({ "status": if unknown.is_empty() { "pass" } else { "flag" }, "checks": checks, "note": "Written by a scholar in Saṅgīti studio." });
+    let verification = json!({ "status": if unknown.is_empty() { "pass" } else { "flag" }, "checks": checks, "note": "Written by a scholar in Saṅgīti Studio." });
     let id = new_id(&format!("{cur}-l{lesson}-studio-"));
     if into {
         // Each word of the answer is a slot, marked on its own; its grammar (when the
